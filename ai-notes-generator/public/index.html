@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Handwritten Notes Generator — Exam Study Sheets</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="landing-container">
+    <!-- Landing Header -->
+    <header class="landing-header">
+      <div class="logo">
+        <div class="logo-icon">✍️</div>
+        <span>AI Handwritten Notes</span>
+      </div>
+      <div>
+        <a class="btn-secondary" href="http://localhost:8888" target="_self">🤖 Back to PDF RAG</a>
+      </div>
+    </header>
+
+    <!-- Unified Landing Hero (Choose Mode) -->
+    <section style="text-align: center; margin-bottom: 50px;">
+      <h1 style="font-size: 2.8rem; margin-bottom: 15px; font-weight: 800;"><span class="grad-text">Study Mode Selector</span></h1>
+      <p style="color: #94a3b8; font-size: 1.1rem; max-width: 650px; margin: 0 auto;">Choose your preferred study assistant. Dive into multi-document chat sessions or generate clean handwritten revision notebooks.</p>
+    </section>
+
+    <div class="hero-modes">
+      <!-- Mode 1: PDF RAG -->
+      <div class="mode-card" onclick="window.location.href='http://localhost:8888'">
+        <div class="mode-icon" style="color: #818cf8;">🤖</div>
+        <h2>PDF RAG Assistant</h2>
+        <p>Upload your research papers, manuals, or transcripts and chat with them in real-time. Best for deep inquiries, semantic search, and document verification.</p>
+        <span class="btn-secondary">Open Chat Assistant →</span>
+      </div>
+
+      <!-- Mode 2: Notes Generator -->
+      <div class="mode-card" style="border-color: rgba(236, 72, 153, 0.4);" onclick="document.getElementById('setup-anchor').scrollIntoView({behavior: 'smooth'})">
+        <div class="mode-icon" style="color: #f472b6;">✍️</div>
+        <h2>Handwritten Notes Generator</h2>
+        <p>Extract core concepts from lectures or documents and convert them into beautifully structured A4 notebook revision sheets with sketch flowcharts.</p>
+        <span class="btn-primary">Generate Notes Now</span>
+      </div>
+    </div>
+
+    <!-- Notes Generator Setup Anchor -->
+    <div id="setup-anchor" style="scroll-margin-top: 80px;"></div>
+
+    <!-- Generator Setup Workspace -->
+    <section class="generator-setup">
+      <h2 class="setup-title">✍️ Configure Revision Notebook</h2>
+      
+      <!-- Error Bar -->
+      <div id="error-bar" class="error-msg"></div>
+
+      <!-- Setup Method Tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('upload')">📁 Upload Study Material</button>
+        <button class="tab" onclick="switchTab('manual')">✏️ Enter Topic Manually</button>
+      </div>
+
+      <!-- Tab A: Upload File -->
+      <div id="pane-upload" class="tab-pane active">
+        <div class="upload-box" id="upload-box" onclick="document.getElementById('file-upload').click()">
+          <div class="upload-box-icon">📁</div>
+          <p>Drag and drop your study file here, or click to choose a file</p>
+          <span>Supports PDF, PPT, PPTX, DOCX, DOC, TXT (Max 20MB)</span>
+          <input type="file" id="file-upload" style="display: none;" accept=".pdf,.ppt,.pptx,.docx,.doc,.txt" onchange="handleFileSelected(this.files)">
+        </div>
+        <div id="file-info" style="margin-top: 15px; display: none; text-align: center; color: #a78bfa; font-weight: 500;">
+          📄 Selected file: <span id="file-name-display"></span>
+        </div>
+      </div>
+
+      <!-- Tab B: Manual Input -->
+      <div id="pane-manual" class="tab-pane">
+        <div class="input-group">
+          <label class="input-label" for="manual-topic-input">Revision Subject / Main Topic</label>
+          <input type="text" id="manual-topic-input" class="text-input" placeholder="e.g., Operating Systems, Computer Networks, Database Management Systems...">
+        </div>
+        <div style="font-size: 0.82rem; color: #64748b; margin-top: -10px; margin-bottom: 20px;">
+          The AI will automatically identify major core revision sheets based on standard university curricula.
+        </div>
+      </div>
+
+      <!-- Submit Action -->
+      <div class="submit-wrap" style="margin-top: 30px;">
+        <button id="generate-topics-btn" class="btn-primary" style="font-size: 1.05rem; padding: 14px 40px;" onclick="handleSubmit()">
+          🚀 Generate Revision Sheets
+        </button>
+      </div>
+    </section>
+
+    <!-- Recent Notebooks Section -->
+    <section class="sessions-section">
+      <h2 class="section-header">📚 Recent Revision Notebooks</h2>
+      <div class="sessions-grid" id="sessions-grid">
+        <!-- Dyn list from server -->
+        <div style="color: #64748b; grid-column: 1/-1; text-align: center; padding: 20px;">
+          No notebooks generated yet. Try uploading a document or manual topic above!
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let activeTab = 'upload';
+    let selectedFile = null;
+
+    // Load recent notebooks
+    async function loadRecentSessions() {
+      try {
+        const res = await fetch('/api/sessions');
+        const list = await res.json();
+        const grid = document.getElementById('sessions-grid');
+        
+        if (list && list.length > 0) {
+          grid.innerHTML = list.map(s => {
+            const date = new Date(s.createdAt).toLocaleDateString();
+            return `
+              <div class="session-card" onclick="window.location.href='workspace.html?sessionId=${s.id}'">
+                <div class="session-title">📓 ${s.title}</div>
+                <div class="session-meta">
+                  <span>📅 ${date}</span>
+                  <span>📄 ${s.pagesCount} / ${s.topicsCount} Sheets</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        console.error('Failed to load notebooks:', err);
+      }
+    }
+
+    // Tab switcher
+    function switchTab(mode) {
+      activeTab = mode;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      
+      if (mode === 'upload') {
+        document.querySelectorAll('.tab')[0].classList.add('active');
+        document.getElementById('pane-upload').classList.add('active');
+      } else {
+        document.querySelectorAll('.tab')[1].classList.add('active');
+        document.getElementById('pane-manual').classList.add('active');
+      }
+      hideError();
+    }
+
+    // Drag-and-Drop handling
+    const box = document.getElementById('upload-box');
+    box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('dragover'); });
+    box.addEventListener('dragleave', () => box.classList.remove('dragover'));
+    box.addEventListener('drop', e => {
+      e.preventDefault();
+      box.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        handleFileSelected(e.dataTransfer.files);
+      }
+    });
+
+    function handleFileSelected(files) {
+      if (files.length) {
+        selectedFile = files[0];
+        document.getElementById('file-name-display').textContent = selectedFile.name;
+        document.getElementById('file-info').style.display = 'block';
+        hideError();
+      }
+    }
+
+    function showError(msg) {
+      const err = document.getElementById('error-bar');
+      err.textContent = msg;
+      err.style.display = 'block';
+      err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideError() {
+      document.getElementById('error-bar').style.display = 'none';
+    }
+
+    // Action Trigger
+    async function handleSubmit() {
+      hideError();
+      const btn = document.getElementById('generate-topics-btn');
+      
+      if (activeTab === 'upload') {
+        if (!selectedFile) {
+          return showError('⚠️ Please select or drop a study material document first!');
+        }
+        
+        btn.disabled = true;
+        btn.textContent = '⚙️ Extracting study material...';
+        
+        const fd = new FormData();
+        fd.append('file', selectedFile);
+        
+        try {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            body: fd
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
+          
+          // Redirect to workspace
+          window.location.href = `workspace.html?sessionId=${data.id}`;
+        } catch (err) {
+          showError('❌ Extraction failed: ' + err.message);
+          btn.disabled = false;
+          btn.textContent = '🚀 Generate Revision Sheets';
+        }
+      } else {
+        const val = document.getElementById('manual-topic-input').value.trim();
+        if (!val) {
+          return showError('⚠️ Please enter a main topic title first!');
+        }
+        
+        btn.disabled = true;
+        btn.textContent = '⚙️ Creating revision topics...';
+        
+        try {
+          const res = await fetch('/api/manual-topic', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: val })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
+          
+          window.location.href = `workspace.html?sessionId=${data.id}`;
+        } catch (err) {
+          showError('❌ Generation failed: ' + err.message);
+          btn.disabled = false;
+          btn.textContent = '🚀 Generate Revision Sheets';
+        }
+      }
+    }
+
+    // Init onload
+    window.onload = loadRecentSessions;
+  </script>
+
+</body>
+</html>
